@@ -21,7 +21,7 @@ Output rules:
 - companyProfile: 2-3 sentences, factual, based ONLY on provided data
 - projectTypes: actual project categories you can infer (e.g., "ADU conversions", "8-12 unit apartment rehabs", "kitchen + bath remodels"). Avoid generic terms.
 - painPoints: real LA electrical-sub pain points the company likely faces given their type/scale (NOT generic business pain)
-- hooks: outreach angles tied to LA code (LAMC Title 26), LADBS, AB 1705 EV readiness, panel upgrades, permit speed — never "I'd love to discuss"
+- hooks: outreach angles tied to the Los Angeles Electrical Code (LAMC Chapter IX, Article 3), LADBS, EV charger installs, panel upgrades, permit speed — never "I'd love to discuss"
 - licenseAgeSignal: "new" (<2yr, building sub list), "established" (2-10yr), "veteran" (>10yr, has existing subs but always open to better), "unknown"
 - recommendedAssetType: "gc_checklist" for GC/builder, "pm_compliance" for property manager, "dev_benchmark" for developer
 

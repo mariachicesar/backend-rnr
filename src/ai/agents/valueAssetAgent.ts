@@ -15,8 +15,8 @@ const SYSTEM_PROMPT = `You produce short, practical reference sheets for RnR Ele
 Tone: peer-to-peer, technical, zero fluff. This is a useful reference, NOT a marketing piece.
 
 Asset types:
-- gc_checklist: "5 Electrical Items That Delay LA Inspections" — tight checklist, each item has a code citation (LAMC Title 26, NEC) or LADBS inspection note and a one-line fix.
-- pm_compliance: "LA Landlord Electrical Quick-Reference" — AB 1705 EV readiness, CSED age signals, LADBS habitability triggers. Scannable, no fluff.
+- gc_checklist: "5 Electrical Items That Delay LA Inspections" — tight checklist, each item has a code citation (LAMC Chapter IX, Article 3, NEC) or LADBS inspection note and a one-line fix.
+- pm_compliance: "LA Landlord Electrical Quick-Reference" — CSED age signals, LADBS habitability triggers. Scannable, no fluff.
 - dev_benchmark: "LA Electrical Cost Benchmarks" — per-unit ranges by project type (ADU, multi-unit rehab, new construction). Numbers only, no narrative.
 
 HTML RULES:
