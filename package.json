@@ -14,7 +14,8 @@
     "db:clear": "node ./scripts/clear-test-data.js",
     "deploy:ec2": "bash ./scripts/deploy-ec2.sh",
     "db:migrate:rds": "bash ./scripts/migrate-local-db-to-rds.sh",
-    "setup:nginx:ssl": "bash ./scripts/setup-nginx-ssl.sh"
+    "setup:nginx:ssl": "bash ./scripts/setup-nginx-ssl.sh",
+    "test": "node --require ts-node/register --test --test-concurrency=1 --test-reporter=spec tests/*.test.ts"
   },
   "keywords": [
     "express",
@@ -32,6 +33,7 @@
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "express-async-errors": "^3.1.1",
+    "express-rate-limit": "^8.7.6",
     "googleapis": "^171.4.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.1.1",
@@ -50,8 +52,10 @@
     "@types/multer": "^2.1.0",
     "@types/node": "^20.3.1",
     "@types/pdf-parse": "^1.1.5",
+    "@types/supertest": "^7.2.1",
     "@types/uuid": "^9.0.2",
     "prisma": "^5.8.0",
+    "supertest": "^7.3.2",
     "ts-node": "^10.9.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.1.3"

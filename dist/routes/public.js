@@ -9,6 +9,7 @@ const googleCalendar_1 = require("../services/googleCalendar");
 const stripe_1 = require("../services/stripe");
 const email_1 = require("../config/email");
 const emailIntake_1 = require("../services/emailIntake");
+const leads_1 = require("../services/leads");
 const router = (0, express_1.Router)();
 const AUTO_DEPOSIT_THRESHOLD = 10000;
 const AUTO_DEPOSIT_PERCENTAGE = 0.1;
@@ -182,6 +183,14 @@ router.get('/track/estimate/:id', async (req, res) => {
         });
         if (!estimate)
             return res.status(404).json({ error: 'Estimate not found' });
+        // Mark as viewed on first open
+        if (!estimate.viewedAt) {
+            await database_1.default.estimate.update({
+                where: { id },
+                data: { viewedAt: new Date() },
+            });
+            estimate.viewedAt = new Date();
+        }
         let depositInvoice = null;
         if (estimate.total < AUTO_DEPOSIT_THRESHOLD && estimate.status === 'accepted') {
             const marker = `AUTO_DEPOSIT_ESTIMATE_ID:${estimate.id}`;
@@ -449,7 +458,7 @@ router.get('/slots', async (req, res) => {
 });
 // POST /api/public/book — client books an available slot
 router.post('/book', async (req, res) => {
-    const { slotId, contactName, contactEmail, contactPhone, address, type, notes } = req.body;
+    const { slotId, contactName, contactEmail, contactPhone, address, type, notes, source } = req.body;
     if (!slotId || !contactName || !contactEmail || !contactPhone) {
         return res.status(400).json({ error: 'slotId, contactName, contactEmail, and contactPhone are required' });
     }
@@ -478,6 +487,23 @@ router.post('/book', async (req, res) => {
             where: { id: slotId },
             data: { isAvailable: false },
         });
+        // The booking is also a lead. Saving it must never fail the booking.
+        try {
+            await (0, leads_1.recordBookingLead)({
+                appointmentId: appointment.id,
+                name: String(contactName),
+                email: typeof contactEmail === 'string' ? contactEmail : null,
+                phone: typeof contactPhone === 'string' ? contactPhone : null,
+                service: `Booking: ${appointment.type}`,
+                message: typeof notes === 'string' ? notes : null,
+                source,
+            });
+        }
+        catch (leadError) {
+            if (!(leadError instanceof leads_1.DuplicateLeadError)) {
+                console.error('[public/book][lead]', leadError);
+            }
+        }
         const syncResult = await (0, googleCalendar_1.createGoogleCalendarEventForAppointment)({
             appointmentId: appointment.id,
             type: appointment.type,

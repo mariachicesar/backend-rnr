@@ -1,0 +1,1 @@
+{"version":3,"file":"leads.d.ts","sourceRoot":"","sources":["../../src/routes/leads.ts"],"names":[],"mappings":"AAAA;;;;;;;;;;;GAWG;AAmBH,6FAA6F;AAC7F,eAAO,MAAM,gBAAgB,qBAAqB,CAAC;AAWnD,wBAAgB,sBAAsB,CAAC,OAAO,GAAE;IAAE,KAAK,CAAC,EAAE,MAAM,CAAC;IAAC,UAAU,CAAC,EAAE,MAAM,CAAC;IAAC,QAAQ,CAAC,EAAE,MAAM,CAAA;CAAO,8CAwD9G;AAID,eAAO,MAAM,eAAe,4CAAW,CAAC"}

@@ -80,6 +80,7 @@ model Client {
   payments  Payment[]
   projects  Project[]
   appointments Appointment[]
+  leads     Lead[]
 
   @@index([email])
 }
@@ -144,6 +145,7 @@ model Appointment {
   client       Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
   user         User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   slot         AppointmentSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  leads        Lead[]
 
   @@index([startTime])
   @@index([status])
@@ -175,6 +177,7 @@ model Estimate {
   updatedAt      DateTime   @updatedAt
   contract       Contract?
   emailLogs      EmailLog[]
+  leads          Lead[]
   client         Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   user           User       @relation(fields: [userId], references: [id])
 
@@ -384,4 +387,56 @@ model ProspectAgentRun {
   @@index([status])
   @@index([searchType])
   @@index([createdAt])
+}
+
+// ─── Leads ────────────────────────────────────────────────────────────────────
+// Every enquiry is saved here before any email is sent.
+// status:  new | contacted | estimate_sent | won | lost
+// intake:  contact_form | booking | phone      (how the lead reached us)
+// channel: google_ads | google_profile | organic | social | direct | phone | other
+
+model Lead {
+  id            String       @id @default(uuid()) @db.VarChar(255)
+  name          String       @db.VarChar(255)
+  email         String?      @db.VarChar(255)
+  phone         String?      @db.VarChar(50)
+  service       String?      @db.VarChar(255)
+  message       String?
+  zipCode       String?      @db.VarChar(20)
+  clientType    String?      @db.VarChar(100)
+  companyName   String?      @db.VarChar(255)
+  status        String       @default("new") @db.VarChar(50)
+  lostReason    String?      @db.VarChar(500)
+  intake        String       @default("contact_form") @db.VarChar(50)
+  channel       String       @default("direct") @db.VarChar(50)
+  gclid         String?      @db.VarChar(255)
+  gbraid        String?      @db.VarChar(255)
+  wbraid        String?      @db.VarChar(255)
+  utmSource     String?      @db.VarChar(255)
+  utmMedium     String?      @db.VarChar(255)
+  utmCampaign   String?      @db.VarChar(255)
+  utmTerm       String?      @db.VarChar(255)
+  utmContent    String?      @db.VarChar(255)
+  landingPage   String?      @db.VarChar(2000)
+  referrer      String?      @db.VarChar(2000)
+  clientId      String?      @db.VarChar(255)
+  estimateId    String?      @db.VarChar(255)
+  appointmentId String?      @db.VarChar(255)
+  contactedAt   DateTime?
+  wonAt         DateTime?
+  lostAt        DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  client        Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  estimate      Estimate?    @relation(fields: [estimateId], references: [id], onDelete: SetNull)
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([channel])
+  @@index([createdAt])
+  @@index([email])
+  @@index([phone])
+  @@index([clientId])
+  @@index([estimateId])
+  @@index([appointmentId])
 }
