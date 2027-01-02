@@ -51,15 +51,15 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 router.post('/', async (req: AuthRequest, res: Response) => {
   const { name, email, phone, address, city, state, zipCode, notes } = req.body;
 
-  if (!name || !email) {
-    return res.status(400).json({ error: 'Name and email are required' });
+  if (!name || (!email && !phone)) {
+    return res.status(400).json({ error: 'A name and an email or phone number are required' });
   }
 
   try {
     const client = await prisma.client.create({
       data: {
         name,
-        email,
+        email: email || '',
         phone,
         address,
         city,
@@ -85,7 +85,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       where: { id: req.params.id },
       data: {
         name,
-        email,
+        email: email === null ? '' : email,
         phone,
         address,
         city,

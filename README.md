@@ -116,6 +116,21 @@ npm run seed
 - Never run `prisma db push` on production — it bypasses migration history
 - Never manually edit tables in production without creating a corresponding migration file locally
 
+### Setting Up a New, Empty Database
+
+The early migrations cannot run on an empty database: one of them was added
+later with an earlier date. For a **new, empty** database only, create the
+tables from the schema, then record the migrations as applied:
+
+```bash
+npx prisma db push
+for m in prisma/migrations/*/; do npx prisma migrate resolve --applied "$(basename "$m")"; done
+npx prisma migrate status
+```
+
+Check first that `DATABASE_URL` is the new database. Later migrations then run
+as usual.
+
 ### Resolving Migration Drift in Production
 
 If production has tables that aren't in migration history (e.g. added via `db push`):

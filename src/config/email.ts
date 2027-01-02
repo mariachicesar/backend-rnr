@@ -2,6 +2,8 @@ import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+export const NO_EMAIL_ERROR = 'This client has no email address. Add one to the client first.';
+
 interface EmailPayload {
   to: string;
   subject: string;
@@ -9,6 +11,9 @@ interface EmailPayload {
 }
 
 export async function sendEmail(payload: EmailPayload) {
+  // A client saved with only a phone number has an empty email.
+  if (!payload.to) return { success: false, error: NO_EMAIL_ERROR };
+
   try {
     const result = await resend.emails.send({
       from: `RnR Electrical <${process.env.ADMIN_EMAIL || 'rnrelectrical2@gmail.com'}>`,

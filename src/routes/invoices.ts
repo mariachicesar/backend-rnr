@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../config/database';
 import { AuthRequest } from '../middleware/auth';
-import { sendEmail, generateInvoiceEmail, generateInvoiceLink } from '../config/email';
+import { sendEmail, generateInvoiceEmail, generateInvoiceLink, NO_EMAIL_ERROR } from '../config/email';
 import { buildInvoiceSummary, getInvoiceBillingContext, mergeBillingMarkers, recalculateInvoiceAndLinkedCredits } from '../services/billing';
 import { loadProjectLookupForUser, resolveProjectForInvoice } from '../services/projects';
 
@@ -299,6 +299,10 @@ router.post('/:id/send', async (req: AuthRequest, res: Response) => {
 
     if (!invoice || invoice.userId !== req.user!.id) {
       return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    if (!invoice.client.email) {
+      return res.status(400).json({ error: NO_EMAIL_ERROR });
     }
 
     const viewLink = generateInvoiceLink(invoice.id, invoice.clientId);

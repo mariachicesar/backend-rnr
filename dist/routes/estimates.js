@@ -176,6 +176,9 @@ router.post('/:id/send', async (req, res) => {
         if (!estimate || estimate.userId !== req.user.id) {
             return res.status(404).json({ error: 'Estimate not found' });
         }
+        if (!estimate.client.email) {
+            return res.status(400).json({ error: email_1.NO_EMAIL_ERROR });
+        }
         const viewLink = (0, email_1.generateEstimateLink)(estimate.id, estimate.clientId);
         const emailHtml = (0, email_1.generateEstimateEmail)(estimate.client.name, estimate.estimateNumber, estimate.total, viewLink);
         const emailResult = await (0, email_1.sendEmail)({
