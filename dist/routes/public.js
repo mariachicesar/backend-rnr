@@ -182,6 +182,14 @@ router.get('/track/estimate/:id', async (req, res) => {
         });
         if (!estimate)
             return res.status(404).json({ error: 'Estimate not found' });
+        // Mark as viewed on first open
+        if (!estimate.viewedAt) {
+            await database_1.default.estimate.update({
+                where: { id },
+                data: { viewedAt: new Date() },
+            });
+            estimate.viewedAt = new Date();
+        }
         let depositInvoice = null;
         if (estimate.total < AUTO_DEPOSIT_THRESHOLD && estimate.status === 'accepted') {
             const marker = `AUTO_DEPOSIT_ESTIMATE_ID:${estimate.id}`;

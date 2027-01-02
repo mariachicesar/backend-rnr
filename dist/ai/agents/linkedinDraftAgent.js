@@ -11,7 +11,7 @@ const SYSTEM_PROMPT = `You write minimal LinkedIn outreach for RnR Electrician.
 
 Produce TWO drafts:
 
-1) companyPageComment — A single genuine comment the RnR company page could leave on a prospect's post. Must reference a specific LA electrical detail (LAMC, LADBS, AB 1705, panel codes). NEVER sells or pitches.
+1) companyPageComment — A single genuine comment the RnR company page could leave on a prospect's post. Must reference a specific LA electrical detail (LAMC, LADBS, panel codes). NEVER sells or pitches.
 
 2) ownerDM — A 2-3 sentence personal DM from the owner. Lead with one specific observation about their work. End with one low-key question or offer, not a call request.
 

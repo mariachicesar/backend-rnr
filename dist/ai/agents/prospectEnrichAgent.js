@@ -15,7 +15,7 @@ CRITICAL RULES:
 - NEVER fabricate exact email addresses or phone numbers. Provide email FORMAT hints only (e.g., "firstname@companydomain.com").
 - For contactName, only suggest a likely first name if the company name follows a "Firstname Lastname Construction" pattern, otherwise return null.
 - linkedinUrl should be a PATTERN-BASED guess (e.g., "https://www.linkedin.com/company/company-name-slug"), not asserted as real.
-- Hooks must be SPECIFIC to LA electrical work (LAMC Title 26, LADBS inspections, EV readiness AB 1705, panel upgrades for multi-unit) — not generic sales phrases.
+- Hooks must be SPECIFIC to LA electrical work (the Los Angeles Electrical Code, LAMC Chapter IX, Article 3; LADBS inspections; EV charger installs; panel upgrades for multi-unit) — not generic sales phrases.
 - Confidence reflects how much real signal vs guessing.
 
 Return ONLY valid JSON matching the schema. No markdown, no explanation.`;
