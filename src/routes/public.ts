@@ -4,6 +4,7 @@ import { createGoogleCalendarEventForAppointment, isGoogleCalendarSyncEnabled } 
 import { buildInvoiceTrackUrl, getStripe, toStripeAmount } from '../services/stripe';
 import { sendEmail, generateInvoiceEmail, generateInvoiceLink } from '../config/email';
 import { listClientApprovedInspectorUpdates } from '../services/emailIntake';
+import { DuplicateLeadError, recordBookingLead } from '../services/leads';
 
 const router = Router();
 
@@ -516,7 +517,7 @@ router.get('/slots', async (req: Request, res: Response) => {
 
 // POST /api/public/book — client books an available slot
 router.post('/book', async (req: Request, res: Response) => {
-  const { slotId, contactName, contactEmail, contactPhone, address, type, notes } = req.body;
+  const { slotId, contactName, contactEmail, contactPhone, address, type, notes, source } = req.body;
 
   if (!slotId || !contactName || !contactEmail || !contactPhone) {
     return res.status(400).json({ error: 'slotId, contactName, contactEmail, and contactPhone are required' });
@@ -547,6 +548,23 @@ router.post('/book', async (req: Request, res: Response) => {
       where: { id: slotId },
       data: { isAvailable: false },
     });
+
+    // The booking is also a lead. Saving it must never fail the booking.
+    try {
+      await recordBookingLead({
+        appointmentId: appointment.id,
+        name: String(contactName),
+        email: typeof contactEmail === 'string' ? contactEmail : null,
+        phone: typeof contactPhone === 'string' ? contactPhone : null,
+        service: `Booking: ${appointment.type}`,
+        message: typeof notes === 'string' ? notes : null,
+        source,
+      });
+    } catch (leadError) {
+      if (!(leadError instanceof DuplicateLeadError)) {
+        console.error('[public/book][lead]', leadError);
+      }
+    }
 
     const syncResult = await createGoogleCalendarEventForAppointment({
       appointmentId: appointment.id,

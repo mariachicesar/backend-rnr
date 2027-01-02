@@ -24,6 +24,7 @@ import aiEstimateRoutes from './routes/aiEstimate';
 import emailEventsRoutes from './routes/emailEvents';
 import prospectAgentRoutes from './routes/prospectAgent';
 import prospectRoutes from './routes/prospects';
+import { adminLeadRouter, createPublicLeadRouter } from './routes/leads';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -53,6 +54,7 @@ app.get('/health', (req, res) => {
 
 // Public routes (no auth required)
 app.use('/api/auth', authRoutes);
+app.use('/api/public/leads', createPublicLeadRouter());
 app.use('/api/public', publicRoutes);
 app.use('/api/stripe', stripeRoutes);
 
@@ -70,6 +72,7 @@ app.use('/api/email-events', authMiddleware, adminMiddleware, emailEventsRoutes)
 // Agent route registered BEFORE /api/prospects so any sub-paths don't collide with :id
 app.use('/api/prospects-agent', authMiddleware, adminMiddleware, prospectAgentRoutes);
 app.use('/api/prospects', authMiddleware, adminMiddleware, prospectRoutes);
+app.use('/api/leads', authMiddleware, adminMiddleware, adminLeadRouter);
 
 // Error handling
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

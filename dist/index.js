@@ -25,6 +25,7 @@ const aiEstimate_1 = __importDefault(require("./routes/aiEstimate"));
 const emailEvents_1 = __importDefault(require("./routes/emailEvents"));
 const prospectAgent_1 = __importDefault(require("./routes/prospectAgent"));
 const prospects_1 = __importDefault(require("./routes/prospects"));
+const leads_1 = require("./routes/leads");
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5000;
 // Middleware
@@ -48,6 +49,7 @@ app.get('/health', (req, res) => {
 });
 // Public routes (no auth required)
 app.use('/api/auth', auth_2.default);
+app.use('/api/public/leads', (0, leads_1.createPublicLeadRouter)());
 app.use('/api/public', public_1.default);
 app.use('/api/stripe', stripe_1.default);
 // Protected routes (require authentication)
@@ -64,6 +66,7 @@ app.use('/api/email-events', auth_1.authMiddleware, auth_1.adminMiddleware, emai
 // Agent route registered BEFORE /api/prospects so any sub-paths don't collide with :id
 app.use('/api/prospects-agent', auth_1.authMiddleware, auth_1.adminMiddleware, prospectAgent_1.default);
 app.use('/api/prospects', auth_1.authMiddleware, auth_1.adminMiddleware, prospects_1.default);
+app.use('/api/leads', auth_1.authMiddleware, auth_1.adminMiddleware, leads_1.adminLeadRouter);
 // Error handling
 app.use((err, req, res, next) => {
     console.error(err);

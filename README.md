@@ -188,6 +188,15 @@ npm run prisma:studio
 - `POST /api/payments` - Record a payment
 - `DELETE /api/payments/:id` - Delete payment record
 
+### Leads
+- `POST /api/public/leads` - Save a website lead (public, validated, limited to 5 requests per visitor in 10 minutes)
+- `GET /api/leads` - List leads, newest first (filters: `status`, `channel`, `limit`, `offset`)
+- `POST /api/leads` - Add a phone lead
+- `PATCH /api/leads/:id` - Change status or lost reason
+- `POST /api/leads/:id/convert` - Create the client and a draft estimate
+
+A booking through `POST /api/public/book` is saved as a lead too.
+
 ### Public Payment Tracking
 - `GET /api/public/track/invoice/:id?clientId=...` - Fetch invoice for client payment page
 - `POST /api/public/track/invoice/:id/checkout` - Create Stripe Checkout session for ACH or card
