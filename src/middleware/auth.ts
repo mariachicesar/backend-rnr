@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response, NextFunction } from 'express';
+import { readJwtSecret } from '../config/jwtSecret';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -9,7 +10,7 @@ export interface AuthRequest extends Request {
   };
 }
 
-const JWT_SECRET: string = process.env.JWT_SECRET || 'secret';
+const JWT_SECRET: string = readJwtSecret();
 const JWT_EXPIRY: string = process.env.JWT_EXPIRY || '24h';
 
 export function generateToken(userId: string, email: string, role: string): string {
