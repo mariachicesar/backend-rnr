@@ -248,6 +248,9 @@ router.post('/:id/send', async (req, res) => {
         if (!invoice || invoice.userId !== req.user.id) {
             return res.status(404).json({ error: 'Invoice not found' });
         }
+        if (!invoice.client.email) {
+            return res.status(400).json({ error: email_1.NO_EMAIL_ERROR });
+        }
         const viewLink = (0, email_1.generateInvoiceLink)(invoice.id, invoice.clientId);
         const emailHtml = (0, email_1.generateInvoiceEmail)(invoice.client.name, invoice.invoiceNumber, invoice.total, invoice.dueDate, viewLink);
         const emailResult = await (0, email_1.sendEmail)({

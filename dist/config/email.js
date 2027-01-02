@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.NO_EMAIL_ERROR = void 0;
 exports.sendEmail = sendEmail;
 exports.generateEstimateLink = generateEstimateLink;
 exports.generateContractLink = generateContractLink;
@@ -8,7 +9,11 @@ exports.generateEstimateEmail = generateEstimateEmail;
 exports.generateInvoiceEmail = generateInvoiceEmail;
 const resend_1 = require("resend");
 const resend = new resend_1.Resend(process.env.RESEND_API_KEY);
+exports.NO_EMAIL_ERROR = 'This client has no email address. Add one to the client first.';
 async function sendEmail(payload) {
+    // A client saved with only a phone number has an empty email.
+    if (!payload.to)
+        return { success: false, error: exports.NO_EMAIL_ERROR };
     try {
         const result = await resend.emails.send({
             from: `RnR Electrical <${process.env.ADMIN_EMAIL || 'rnrelectrical2@gmail.com'}>`,

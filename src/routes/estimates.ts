@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../config/database';
 import { AuthRequest } from '../middleware/auth';
-import { sendEmail, generateEstimateEmail, generateEstimateLink } from '../config/email';
+import { sendEmail, generateEstimateEmail, generateEstimateLink, NO_EMAIL_ERROR } from '../config/email';
 
 const router = Router();
 
@@ -200,6 +200,10 @@ router.post('/:id/send', async (req: AuthRequest, res: Response) => {
 
     if (!estimate || estimate.userId !== req.user!.id) {
       return res.status(404).json({ error: 'Estimate not found' });
+    }
+
+    if (!estimate.client.email) {
+      return res.status(400).json({ error: NO_EMAIL_ERROR });
     }
 
     const viewLink = generateEstimateLink(estimate.id, estimate.clientId);

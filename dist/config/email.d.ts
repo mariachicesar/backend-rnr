@@ -1,3 +1,4 @@
+export declare const NO_EMAIL_ERROR = "This client has no email address. Add one to the client first.";
 interface EmailPayload {
     to: string;
     subject: string;
@@ -5,12 +6,12 @@ interface EmailPayload {
 }
 export declare function sendEmail(payload: EmailPayload): Promise<{
     success: boolean;
-    messageId: any;
-    error?: undefined;
-} | {
-    success: boolean;
     error: string;
     messageId?: undefined;
+} | {
+    success: boolean;
+    messageId: any;
+    error?: undefined;
 }>;
 export declare function generateEstimateLink(estimateId: string, clientId: string): string;
 export declare function generateContractLink(contractId: string, clientId: string): string;
