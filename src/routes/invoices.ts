@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../config/database';
 import { AuthRequest } from '../middleware/auth';
-import { sendEmail, generateInvoiceEmail, generateInvoiceLink, NO_EMAIL_ERROR } from '../config/email';
+import { NO_EMAIL_ERROR } from '../config/email';
 import { buildInvoiceSummary, getInvoiceBillingContext, mergeBillingMarkers, recalculateInvoiceAndLinkedCredits } from '../services/billing';
 import { loadProjectLookupForUser, resolveProjectForInvoice } from '../services/projects';
 
@@ -110,7 +110,6 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     total,
     dueDate,
     notes,
-    shouldSend,
     applyDepositCredit,
   } = req.body;
 
@@ -156,41 +155,6 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     });
 
     const invoiceForResponse = refreshedInvoice || invoice;
-
-    // Send email if requested
-    if (shouldSend) {
-      const viewLink = generateInvoiceLink(invoiceForResponse.id, invoiceForResponse.clientId);
-      const emailHtml = generateInvoiceEmail(
-        invoiceForResponse.client.name,
-        invoiceForResponse.invoiceNumber,
-        invoiceForResponse.total,
-        invoiceForResponse.dueDate,
-        viewLink
-      );
-
-      const emailResult = await sendEmail({
-        to: invoiceForResponse.client.email,
-        subject: `Invoice ${invoiceForResponse.invoiceNumber} from RnR Electrical`,
-        html: emailHtml,
-      });
-
-      if (emailResult.success) {
-        await prisma.invoice.update({
-          where: { id: invoiceForResponse.id },
-          data: { status: 'sent', sentAt: new Date() },
-        });
-
-        await prisma.emailLog.create({
-          data: {
-            invoiceId: invoiceForResponse.id,
-            recipient: invoiceForResponse.client.email,
-            subject: `Invoice ${invoiceForResponse.invoiceNumber} from RnR Electrical`,
-            body: emailHtml,
-            status: 'sent',
-          },
-        });
-      }
-    }
 
     const [relatedInvoices, projectLookup] = await Promise.all([
       prisma.invoice.findMany({
@@ -289,7 +253,8 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-// POST /api/invoices/:id/send - Send invoice
+// POST /api/invoices/:id/send - Record that the website emailed this invoice.
+// No email is sent here.
 router.post('/:id/send', async (req: AuthRequest, res: Response) => {
   try {
     const invoice = await prisma.invoice.findUnique({
@@ -301,48 +266,31 @@ router.post('/:id/send', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    if (!invoice.client.email) {
+    const { recipient = invoice.client.email, subject, body } = req.body ?? {};
+    if (!recipient) {
       return res.status(400).json({ error: NO_EMAIL_ERROR });
     }
 
-    const viewLink = generateInvoiceLink(invoice.id, invoice.clientId);
-    const emailHtml = generateInvoiceEmail(
-      invoice.client.name,
-      invoice.invoiceNumber,
-      invoice.total,
-      invoice.dueDate,
-      viewLink
-    );
-
-    const emailResult = await sendEmail({
-      to: invoice.client.email,
-      subject: `Invoice ${invoice.invoiceNumber} from RnR Electrical`,
-      html: emailHtml,
-    });
-
-    if (emailResult.success) {
-      await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: 'sent', sentAt: new Date() },
-      });
-
-      await prisma.emailLog.create({
+    await prisma.$transaction([
+      prisma.invoice.update({ where: { id: invoice.id }, data: { sentAt: new Date() } }),
+      prisma.emailLog.create({
         data: {
           invoiceId: invoice.id,
-          recipient: invoice.client.email,
-          subject: `Invoice ${invoice.invoiceNumber} from RnR Electrical`,
-          body: emailHtml,
+          recipient,
+          subject: subject || `Invoice ${invoice.invoiceNumber}`,
+          body: body || '',
           status: 'sent',
         },
-      });
+      }),
+    ]);
+    // The status follows from the sent date and the payments.
+    await recalculateInvoiceAndLinkedCredits(invoice.id);
+    const { status } = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
 
-      res.json({ success: true, messageId: emailResult.messageId });
-    } else {
-      res.status(500).json({ success: false, error: emailResult.error });
-    }
+    res.json({ success: true, status });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Failed to send invoice' });
+    res.status(500).json({ error: 'Failed to record the sent invoice' });
   }
 });
 

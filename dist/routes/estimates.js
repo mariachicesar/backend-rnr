@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
 });
 // POST /api/estimates - Create estimate
 router.post('/', async (req, res) => {
-    const { clientId, title, description, items, subtotal, tax, total, validUntil, notes, imageUrls, shouldSend } = req.body;
+    const { clientId, title, description, items, subtotal, tax, total, validUntil, notes, imageUrls } = req.body;
     if (!clientId || !title) {
         return res.status(400).json({ error: 'Client and title are required' });
     }
@@ -77,31 +77,6 @@ router.post('/', async (req, res) => {
             },
             include: { client: true },
         });
-        // Send email if requested
-        if (shouldSend) {
-            const viewLink = (0, email_1.generateEstimateLink)(estimate.id, estimate.clientId);
-            const emailHtml = (0, email_1.generateEstimateEmail)(estimate.client.name, estimate.estimateNumber, estimate.total, viewLink);
-            const emailResult = await (0, email_1.sendEmail)({
-                to: estimate.client.email,
-                subject: `Estimate ${estimate.estimateNumber} from RnR Electrical`,
-                html: emailHtml,
-            });
-            if (emailResult.success) {
-                await database_1.default.estimate.update({
-                    where: { id: estimate.id },
-                    data: { status: 'sent', sentAt: new Date() },
-                });
-                await database_1.default.emailLog.create({
-                    data: {
-                        estimateId: estimate.id,
-                        recipient: estimate.client.email,
-                        subject: `Estimate ${estimate.estimateNumber} from RnR Electrical`,
-                        body: emailHtml,
-                        status: 'sent',
-                    },
-                });
-            }
-        }
         res.status(201).json({
             ...estimate,
             items: JSON.parse(estimate.items),
@@ -166,7 +141,8 @@ router.delete('/:id', async (req, res) => {
         res.status(500).json({ error: 'Failed to delete estimate' });
     }
 });
-// POST /api/estimates/:id/send - Send estimate to client
+// POST /api/estimates/:id/send - Record that the website emailed this estimate.
+// No email is sent here.
 router.post('/:id/send', async (req, res) => {
     try {
         const estimate = await database_1.default.estimate.findUnique({
@@ -176,39 +152,29 @@ router.post('/:id/send', async (req, res) => {
         if (!estimate || estimate.userId !== req.user.id) {
             return res.status(404).json({ error: 'Estimate not found' });
         }
-        if (!estimate.client.email) {
+        const { recipient = estimate.client.email, subject, body } = req.body ?? {};
+        if (!recipient) {
             return res.status(400).json({ error: email_1.NO_EMAIL_ERROR });
         }
-        const viewLink = (0, email_1.generateEstimateLink)(estimate.id, estimate.clientId);
-        const emailHtml = (0, email_1.generateEstimateEmail)(estimate.client.name, estimate.estimateNumber, estimate.total, viewLink);
-        const emailResult = await (0, email_1.sendEmail)({
-            to: estimate.client.email,
-            subject: `Estimate ${estimate.estimateNumber} from RnR Electrical`,
-            html: emailHtml,
-        });
-        if (emailResult.success) {
-            await database_1.default.estimate.update({
-                where: { id: estimate.id },
-                data: { status: 'sent', sentAt: new Date() },
-            });
-            await database_1.default.emailLog.create({
+        // A client's yes stands when the estimate is emailed again.
+        const status = estimate.status === 'accepted' ? 'accepted' : 'sent';
+        await database_1.default.$transaction([
+            database_1.default.estimate.update({ where: { id: estimate.id }, data: { status, sentAt: new Date() } }),
+            database_1.default.emailLog.create({
                 data: {
                     estimateId: estimate.id,
-                    recipient: estimate.client.email,
-                    subject: `Estimate ${estimate.estimateNumber} from RnR Electrical`,
-                    body: emailHtml,
+                    recipient,
+                    subject: subject || `Estimate ${estimate.estimateNumber}`,
+                    body: body || '',
                     status: 'sent',
                 },
-            });
-            res.json({ success: true, messageId: emailResult.messageId });
-        }
-        else {
-            res.status(500).json({ success: false, error: emailResult.error });
-        }
+            }),
+        ]);
+        res.json({ success: true, status });
     }
     catch (error) {
         console.error(error);
-        res.status(500).json({ error: 'Failed to send estimate' });
+        res.status(500).json({ error: 'Failed to record the sent estimate' });
     }
 });
 // POST /api/estimates/:id/accept - Client accepts estimate

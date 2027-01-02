@@ -91,7 +91,7 @@ router.get('/:id', async (req, res) => {
 });
 // POST /api/invoices - Create invoice
 router.post('/', async (req, res) => {
-    const { contractId, estimateId, clientId, title, description, items, subtotal, tax, total, dueDate, notes, shouldSend, applyDepositCredit, } = req.body;
+    const { contractId, estimateId, clientId, title, description, items, subtotal, tax, total, dueDate, notes, applyDepositCredit, } = req.body;
     if (!clientId || !title) {
         return res.status(400).json({ error: 'Client and title are required' });
     }
@@ -128,31 +128,6 @@ router.post('/', async (req, res) => {
             include: { client: true, payments: true },
         });
         const invoiceForResponse = refreshedInvoice || invoice;
-        // Send email if requested
-        if (shouldSend) {
-            const viewLink = (0, email_1.generateInvoiceLink)(invoiceForResponse.id, invoiceForResponse.clientId);
-            const emailHtml = (0, email_1.generateInvoiceEmail)(invoiceForResponse.client.name, invoiceForResponse.invoiceNumber, invoiceForResponse.total, invoiceForResponse.dueDate, viewLink);
-            const emailResult = await (0, email_1.sendEmail)({
-                to: invoiceForResponse.client.email,
-                subject: `Invoice ${invoiceForResponse.invoiceNumber} from RnR Electrical`,
-                html: emailHtml,
-            });
-            if (emailResult.success) {
-                await database_1.default.invoice.update({
-                    where: { id: invoiceForResponse.id },
-                    data: { status: 'sent', sentAt: new Date() },
-                });
-                await database_1.default.emailLog.create({
-                    data: {
-                        invoiceId: invoiceForResponse.id,
-                        recipient: invoiceForResponse.client.email,
-                        subject: `Invoice ${invoiceForResponse.invoiceNumber} from RnR Electrical`,
-                        body: emailHtml,
-                        status: 'sent',
-                    },
-                });
-            }
-        }
         const [relatedInvoices, projectLookup] = await Promise.all([
             database_1.default.invoice.findMany({
                 where: { userId: req.user.id, clientId },
@@ -238,7 +213,8 @@ router.delete('/:id', async (req, res) => {
         res.status(500).json({ error: 'Failed to delete invoice' });
     }
 });
-// POST /api/invoices/:id/send - Send invoice
+// POST /api/invoices/:id/send - Record that the website emailed this invoice.
+// No email is sent here.
 router.post('/:id/send', async (req, res) => {
     try {
         const invoice = await database_1.default.invoice.findUnique({
@@ -248,39 +224,30 @@ router.post('/:id/send', async (req, res) => {
         if (!invoice || invoice.userId !== req.user.id) {
             return res.status(404).json({ error: 'Invoice not found' });
         }
-        if (!invoice.client.email) {
+        const { recipient = invoice.client.email, subject, body } = req.body ?? {};
+        if (!recipient) {
             return res.status(400).json({ error: email_1.NO_EMAIL_ERROR });
         }
-        const viewLink = (0, email_1.generateInvoiceLink)(invoice.id, invoice.clientId);
-        const emailHtml = (0, email_1.generateInvoiceEmail)(invoice.client.name, invoice.invoiceNumber, invoice.total, invoice.dueDate, viewLink);
-        const emailResult = await (0, email_1.sendEmail)({
-            to: invoice.client.email,
-            subject: `Invoice ${invoice.invoiceNumber} from RnR Electrical`,
-            html: emailHtml,
-        });
-        if (emailResult.success) {
-            await database_1.default.invoice.update({
-                where: { id: invoice.id },
-                data: { status: 'sent', sentAt: new Date() },
-            });
-            await database_1.default.emailLog.create({
+        await database_1.default.$transaction([
+            database_1.default.invoice.update({ where: { id: invoice.id }, data: { sentAt: new Date() } }),
+            database_1.default.emailLog.create({
                 data: {
                     invoiceId: invoice.id,
-                    recipient: invoice.client.email,
-                    subject: `Invoice ${invoice.invoiceNumber} from RnR Electrical`,
-                    body: emailHtml,
+                    recipient,
+                    subject: subject || `Invoice ${invoice.invoiceNumber}`,
+                    body: body || '',
                     status: 'sent',
                 },
-            });
-            res.json({ success: true, messageId: emailResult.messageId });
-        }
-        else {
-            res.status(500).json({ success: false, error: emailResult.error });
-        }
+            }),
+        ]);
+        // The status follows from the sent date and the payments.
+        await (0, billing_1.recalculateInvoiceAndLinkedCredits)(invoice.id);
+        const { status } = await database_1.default.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+        res.json({ success: true, status });
     }
     catch (error) {
         console.error(error);
-        res.status(500).json({ error: 'Failed to send invoice' });
+        res.status(500).json({ error: 'Failed to record the sent invoice' });
     }
 });
 exports.default = router;
