@@ -177,6 +177,25 @@ router.post('/:id/send', async (req, res) => {
         res.status(500).json({ error: 'Failed to record the sent estimate' });
     }
 });
+// POST /api/estimates/:id/mark-sent - Record that the client got the link
+// another way, such as by text. Only a draft changes.
+router.post('/:id/mark-sent', async (req, res) => {
+    const own = { id: req.params.id, userId: req.user.id };
+    try {
+        await database_1.default.estimate.updateMany({
+            where: { ...own, status: 'draft' },
+            data: { status: 'sent', sentAt: new Date() },
+        });
+        const estimate = await database_1.default.estimate.findFirst({ where: own });
+        if (!estimate)
+            return res.status(404).json({ error: 'Estimate not found' });
+        res.json({ success: true, status: estimate.status });
+    }
+    catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to mark the estimate as sent' });
+    }
+});
 // POST /api/estimates/:id/accept - Client accepts estimate
 router.post('/:id/accept', async (req, res) => {
     try {

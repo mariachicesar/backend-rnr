@@ -179,6 +179,7 @@ npm run prisma:studio
 - `PUT /api/estimates/:id` - Update estimate
 - `DELETE /api/estimates/:id` - Delete estimate
 - `POST /api/estimates/:id/send` - Record that the website emailed the estimate (sends nothing)
+- `POST /api/estimates/:id/mark-sent` - Mark a draft as sent when the client got the link another way, such as by text
 - `POST /api/estimates/:id/accept` - Client accepts estimate
 
 ### Contracts (Protected)

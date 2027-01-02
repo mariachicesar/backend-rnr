@@ -26,6 +26,7 @@ globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
 }) as typeof fetch;
 
 const USER_ID = 'invented-owner';
+const OTHER_USER_ID = 'invented-other-owner';
 const app = express()
   .use(express.json())
   .use((req: AuthRequest, _res: Response, next: NextFunction) => {
@@ -58,7 +59,7 @@ const statusOf = async (id: string) => (await prisma.estimate.findUniqueOrThrow(
 const clear = async () => {
   await prisma.emailLog.deleteMany({ where: { recipient: 'client@example.com' } });
   await prisma.client.deleteMany({ where: { name: 'Invented Client' } });
-  await prisma.user.deleteMany({ where: { id: USER_ID } });
+  await prisma.user.deleteMany({ where: { id: { in: [USER_ID, OTHER_USER_ID] } } });
 };
 
 beforeEach(async () => {
@@ -102,6 +103,39 @@ describe('recording that the website emailed an estimate', () => {
     const res = await request(app).post(`/estimates/${id}/send`).send({});
     assert.equal(res.status, 400);
     assert.match(res.body.error, /no email address/);
+    assert.equal(await statusOf(id), 'draft');
+  });
+});
+
+describe('marking an estimate sent by text or by hand', () => {
+  it('marks a draft sent without an email, also for a client with only a phone', async () => {
+    const { id } = await estimateFor('');
+    const res = await request(app).post(`/estimates/${id}/mark-sent`).send({});
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'sent');
+    const saved = await prisma.estimate.findUniqueOrThrow({ where: { id }, include: { emailLogs: true } });
+    assert.equal(saved.status, 'sent');
+    assert.ok(saved.sentAt);
+    assert.equal(saved.emailLogs.length, 0);
+    assert.equal(emails.length, 0);
+  });
+
+  it("keeps the client's answer", async () => {
+    for (const status of ['accepted', 'rejected']) {
+      const { id } = await estimateFor('', { status });
+      const res = await request(app).post(`/estimates/${id}/mark-sent`).send({});
+      assert.equal(res.status, 200);
+      assert.equal(res.body.status, status);
+      assert.equal(await statusOf(id), status);
+    }
+  });
+
+  it("does not touch another user's estimate", async () => {
+    const { id } = await estimateFor('');
+    await prisma.user.create({ data: { id: OTHER_USER_ID, email: 'other@example.com', role: 'admin' } });
+    await prisma.estimate.update({ where: { id }, data: { userId: OTHER_USER_ID } });
+    const res = await request(app).post(`/estimates/${id}/mark-sent`).send({});
+    assert.equal(res.status, 404);
     assert.equal(await statusOf(id), 'draft');
   });
 });
