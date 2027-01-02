@@ -8,7 +8,8 @@ exports.verifyToken = verifyToken;
 exports.authMiddleware = authMiddleware;
 exports.adminMiddleware = adminMiddleware;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+const jwtSecret_1 = require("../config/jwtSecret");
+const JWT_SECRET = (0, jwtSecret_1.readJwtSecret)();
 const JWT_EXPIRY = process.env.JWT_EXPIRY || '24h';
 function generateToken(userId, email, role) {
     return jsonwebtoken_1.default.sign({ id: userId, email, role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });

@@ -38,7 +38,7 @@ cp .env.example .env
 Required variables:
 - `DATABASE_URL`: PostgreSQL connection string
   - Format: `postgresql://username:password@host:port/database?schema=public`
-- `JWT_SECRET`: Secret key for JWT signing
+- `JWT_SECRET`: Random key that signs logins, at least 32 characters. Create one with `openssl rand -hex 32`. The server does not start without it. Changing it signs everyone out.
 - `RESEND_API_KEY`: Your Resend API key
 - `ADMIN_EMAIL`: Email address for sending from
 - `FRONTEND_URL`: URL of your frontend application (for email links)
@@ -257,7 +257,7 @@ heroku run npm run prisma:migrate
 NODE_ENV=production
 PORT=5000
 DATABASE_URL=postgresql://...
-JWT_SECRET=your_very_secure_random_string_here
+JWT_SECRET=<output of: openssl rand -hex 32>
 RESEND_API_KEY=re_...
 ADMIN_EMAIL=rnrelectrical2@gmail.com
 FRONTEND_URL=https://yourdomain.com
@@ -325,11 +325,26 @@ Create a `.env.test` file for testing configuration:
 
 ```env
 DATABASE_URL="postgresql://...test_db"
-JWT_SECRET="test_secret"
+JWT_SECRET="<output of: openssl rand -hex 32>"
 NODE_ENV="test"
 ```
 
+## Admin Password
+
+To create the admin account, or set a new password on it, run these from the
+project folder in Bash. Use at least 12 characters; nothing shows while you type.
+
+```bash
+read -rsp "New password: " NEW_PASSWORD; echo
+ADMIN_PASSWORD="$NEW_PASSWORD" node scripts/seed-admin.js; unset NEW_PASSWORD
+```
+
 ## Common Issues
+
+### Server Stops With a `JWT_SECRET` Error
+
+- `JWT_SECRET` in `.env` is missing, shorter than 32 characters or still the example
+- Create one with `openssl rand -hex 32`, set it in `.env` and start the server again
 
 ### Database Connection Errors
 

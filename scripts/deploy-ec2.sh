@@ -24,6 +24,18 @@ git pull --ff-only origin "$BRANCH"
 echo "[2/7] Installing dependencies..."
 npm ci
 
+# Stop here, with the old version still running, if the new one could not start.
+echo "Checking JWT_SECRET..."
+node -e '
+require("dotenv").config();
+try {
+  require("./dist/config/jwtSecret").readJwtSecret();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+'
+
 echo "[3/7] Generating Prisma client..."
 npx prisma generate
 
