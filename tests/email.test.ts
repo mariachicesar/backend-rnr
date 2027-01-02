@@ -11,12 +11,14 @@ import prisma from '../src/config/database';
 import { AuthRequest } from '../src/middleware/auth';
 import clientRoutes from '../src/routes/clients';
 import estimateRoutes from '../src/routes/estimates';
+import invoiceRoutes from '../src/routes/invoices';
+import publicRoutes from '../src/routes/public';
 
 // Resend is never called: this stands in for its answer.
 let resendAnswer: { status: number; body: unknown };
-let emailsTried = 0;
-globalThis.fetch = (async () => {
-  emailsTried += 1;
+let emails: { from: string; to: string }[] = [];
+globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+  emails.push(JSON.parse(String(init.body)));
   return new globalThis.Response(JSON.stringify(resendAnswer.body), {
     status: resendAnswer.status,
     headers: { 'Content-Type': 'application/json' },
@@ -31,9 +33,11 @@ const app = express()
     next();
   })
   .use('/clients', clientRoutes)
-  .use('/estimates', estimateRoutes);
+  .use('/estimates', estimateRoutes)
+  .use('/invoices', invoiceRoutes)
+  .use('/public', publicRoutes);
 
-async function estimateFor(email: string) {
+async function estimateFor(email: string, data: { status?: string; total?: number } = {}) {
   const client = await prisma.client.create({ data: { name: 'Invented Client', email, phone: '5550100' } });
   return prisma.estimate.create({
     data: {
@@ -45,12 +49,14 @@ async function estimateFor(email: string) {
       subtotal: 0,
       tax: 0,
       total: 0,
+      ...data,
     },
   });
 }
 const statusOf = async (id: string) => (await prisma.estimate.findUniqueOrThrow({ where: { id } })).status;
 
 const clear = async () => {
+  await prisma.emailLog.deleteMany({ where: { recipient: 'client@example.com' } });
   await prisma.client.deleteMany({ where: { name: 'Invented Client' } });
   await prisma.user.deleteMany({ where: { id: USER_ID } });
 };
@@ -58,7 +64,7 @@ const clear = async () => {
 beforeEach(async () => {
   await clear();
   await prisma.user.create({ data: { id: USER_ID, email: 'owner@example.com', role: 'admin' } });
-  emailsTried = 0;
+  emails = [];
   resendAnswer = { status: 200, body: { id: 'message-1' } };
 });
 after(async () => {
@@ -66,22 +72,82 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-describe('sending an estimate', () => {
-  it('marks it sent when the email service accepts it', async () => {
+const delivery = { recipient: 'client@example.com', subject: 'Estimate #1', body: '<p>Invented</p>' };
+
+describe('recording that the website emailed an estimate', () => {
+  it('marks it sent and keeps the email, without emailing again', async () => {
     const { id } = await estimateFor('client@example.com');
-    const res = await request(app).post(`/estimates/${id}/send`);
+    const res = await request(app).post(`/estimates/${id}/send`).send(delivery);
     assert.equal(res.status, 200);
-    assert.equal(res.body.messageId, 'message-1');
-    assert.equal(await statusOf(id), 'sent');
+    assert.equal(res.body.status, 'sent');
+    const saved = await prisma.estimate.findUniqueOrThrow({ where: { id }, include: { emailLogs: true } });
+    assert.equal(saved.status, 'sent');
+    assert.ok(saved.sentAt);
+    assert.deepEqual(
+      saved.emailLogs.map((log) => [log.recipient, log.subject, log.body, log.status]),
+      [['client@example.com', 'Estimate #1', '<p>Invented</p>', 'sent']]
+    );
+    assert.equal(emails.length, 0);
   });
 
-  it('says so when the client has no email address, and tries nothing', async () => {
+  it('keeps an accepted estimate accepted when it is emailed again', async () => {
+    const { id } = await estimateFor('client@example.com', { status: 'accepted' });
+    const res = await request(app).post(`/estimates/${id}/send`).send(delivery);
+    assert.equal(res.body.status, 'accepted');
+    assert.equal(await statusOf(id), 'accepted');
+  });
+
+  it('is refused when the client has no email address', async () => {
     const { id } = await estimateFor('');
-    const res = await request(app).post(`/estimates/${id}/send`);
+    const res = await request(app).post(`/estimates/${id}/send`).send({});
     assert.equal(res.status, 400);
     assert.match(res.body.error, /no email address/);
-    assert.equal(emailsTried, 0);
     assert.equal(await statusOf(id), 'draft');
+  });
+});
+
+describe('recording that the website emailed an invoice', () => {
+  it('keeps it sent after a later edit', async () => {
+    const { clientId } = await estimateFor('client@example.com');
+    const fields = { clientId, title: 'Invented invoice', items: [], subtotal: 100, tax: 0, total: 100 };
+    const { body: invoice } = await request(app).post('/invoices').send(fields);
+    const res = await request(app).post(`/invoices/${invoice.id}/send`).send(delivery);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'sent');
+    await request(app).put(`/invoices/${invoice.id}`).send({ ...fields, title: 'Edited' });
+    const saved = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id }, include: { emailLogs: true } });
+    assert.equal(saved.status, 'sent');
+    assert.ok(saved.sentAt);
+    assert.equal(saved.emailLogs.length, 1);
+    assert.equal(emails.length, 0);
+  });
+});
+
+describe('the automatic deposit invoice', () => {
+  const accept = async () => {
+    const { id, clientId } = await estimateFor('client@example.com', { status: 'sent', total: 1000 });
+    const res = await request(app).post(`/public/track/estimate/${id}`).send({ clientId, action: 'accept' });
+    assert.equal(res.status, 200);
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: res.body.depositInvoice.id } });
+    return { message: res.body.message as string, status: invoice.status };
+  };
+
+  it('is emailed from the verified address and marked sent', async () => {
+    const { message, status } = await accept();
+    assert.equal(status, 'sent');
+    assert.match(message, /We sent your deposit invoice/);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0].from, /<no-reply@rnrelectrician\.com>/);
+  });
+
+  it('stays a draft when the email service refuses it', async () => {
+    resendAnswer = {
+      status: 403,
+      body: { statusCode: 403, name: 'validation_error', message: 'The domain is not verified.' },
+    };
+    const { message, status } = await accept();
+    assert.equal(status, 'draft');
+    assert.match(message, /email delivery failed/);
   });
 });
 

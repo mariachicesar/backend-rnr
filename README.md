@@ -40,7 +40,7 @@ Required variables:
   - Format: `postgresql://username:password@host:port/database?schema=public`
 - `JWT_SECRET`: Random key that signs logins, at least 32 characters. Create one with `openssl rand -hex 32`. The server does not start without it. Changing it signs everyone out.
 - `RESEND_API_KEY`: Your Resend API key
-- `ADMIN_EMAIL`: Email address for sending from
+- `ADMIN_EMAIL`: Office address that receives replies. Emails are sent from `no-reply@rnrelectrician.com`, which must be verified in the Resend account of `RESEND_API_KEY`
 - `FRONTEND_URL`: URL of your frontend application (for email links)
 - `STRIPE_SECRET_KEY`: Stripe API secret key used to create Checkout sessions
 - `STRIPE_WEBHOOK_SECRET`: Stripe webhook signing secret for `/api/stripe/webhook`
@@ -178,7 +178,7 @@ npm run prisma:studio
 - `POST /api/estimates` - Create estimate
 - `PUT /api/estimates/:id` - Update estimate
 - `DELETE /api/estimates/:id` - Delete estimate
-- `POST /api/estimates/:id/send` - Send estimate to client
+- `POST /api/estimates/:id/send` - Record that the website emailed the estimate (sends nothing)
 - `POST /api/estimates/:id/accept` - Client accepts estimate
 
 ### Contracts (Protected)
@@ -194,7 +194,7 @@ npm run prisma:studio
 - `POST /api/invoices` - Create invoice
 - `PUT /api/invoices/:id` - Update invoice
 - `DELETE /api/invoices/:id` - Delete invoice
-- `POST /api/invoices/:id/send` - Send invoice to client
+- `POST /api/invoices/:id/send` - Record that the website emailed the invoice (sends nothing)
 
 ### Payments (Protected)
 - `GET /api/payments` - List all payments
